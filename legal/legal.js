@@ -6,29 +6,6 @@
 
   document.querySelectorAll('[data-print-doc]').forEach(btn => btn.addEventListener('click', () => window.print()));
 
-  async function fillSeller() {
-    const box = $('#seller-info');
-    if (!box) return;
-    const cfg = window.YCZ_SUPABASE_CONFIG || {};
-    let p = {};
-    if (cfg.url && cfg.publishableKey && window.supabase?.createClient) {
-      try {
-        const sb = window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-        const { data } = await sb.from('store_settings').select('value').eq('key', 'store.profile').eq('is_public', true).maybeSingle();
-        if (data?.value) p = data.value;
-      } catch { /* fallback */ }
-    }
-    const missing = label => `<span style="color:#f1c27b">[Completar ${label} en Panel > Configuración]</span>`;
-    box.innerHTML = `
-      <strong>Identificación del vendedor (Art. 50 Ley 1480 de 2011)</strong>
-      <span><strong>Nombre comercial:</strong> ${esc(p.trade_name || 'YCZ 110 Colombia')}</span>
-      <span><strong>Razón social / Titular:</strong> ${p.legal_name ? esc(p.legal_name) : missing('razón social')}</span>
-      <span><strong>NIT / Documento:</strong> ${p.nit ? esc(p.nit) : missing('NIT')}</span>
-      <span><strong>Dirección de notificación:</strong> ${p.notification_address || p.address ? esc(p.notification_address || p.address) : missing('dirección')} ${p.city ? `(${esc(p.city)})` : ''}</span>
-      <span><strong>Teléfono / WhatsApp:</strong> ${p.phone || p.whatsapp ? esc(p.phone || p.whatsapp) : missing('teléfono')}</span>
-      <span><strong>Correo de atención y notificaciones:</strong> ${p.email ? esc(p.email) : missing('correo')}</span>`;
-  }
-
   // Si viene ?order=YCZ-...&email=... en terminos.html, consulta e imprime la copia exacta aceptada en esa compra.
   async function loadOrderSnapshot() {
     const slot = $('#order-terms-snapshot');
@@ -53,6 +30,5 @@
     }
   }
 
-  fillSeller();
   loadOrderSnapshot();
 })();
