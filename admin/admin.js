@@ -167,10 +167,22 @@
     audit:      { title: 'Auditoría y errores', sub: 'Historial inmutable de acciones y registro de fallos', render: renderAudit }
   };
 
-  function closeSidebar() { $('#sidebar').classList.remove('is-open'); $('#sidebar-backdrop').hidden = true; }
-  $('#sidebar-open').addEventListener('click', () => { $('#sidebar').classList.add('is-open'); $('#sidebar-backdrop').hidden = false; });
+  function openSidebar() {
+    $('#sidebar').classList.add('is-open');
+    $('#sidebar-backdrop').hidden = false;
+    document.body.classList.add('nav-open');
+  }
+  function closeSidebar() {
+    $('#sidebar').classList.remove('is-open');
+    $('#sidebar-backdrop').hidden = true;
+    document.body.classList.remove('nav-open');
+  }
+  $('#sidebar-open').addEventListener('click', openSidebar);
   $('#sidebar-close').addEventListener('click', closeSidebar);
   $('#sidebar-backdrop').addEventListener('click', closeSidebar);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('#sidebar').classList.contains('is-open')) closeSidebar();
+  });
   $('#modal-close').addEventListener('click', closeModal);
   $('#refresh-view').addEventListener('click', () => navigate(state.view));
   $('#admin-nav').addEventListener('click', e => {
@@ -186,6 +198,7 @@
     $('#view-title').textContent = def.title;
     $('#view-subtitle').textContent = def.sub;
     $$('#admin-nav .nav-item').forEach(b => b.classList.toggle('is-active', b.dataset.view === viewName));
+    window.scrollTo({ top: 0, behavior: 'instant' });
     const container = $('#view-container');
     container.innerHTML = '<div class="card"><p class="muted">Cargando…</p></div>';
     try { await def.render(container); }
