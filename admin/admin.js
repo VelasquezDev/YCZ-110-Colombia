@@ -162,7 +162,6 @@
     promotions: { title: 'Promociones', sub: 'Gestión de cupones y vigencia', render: renderPromotions },
     pqr:        { title: 'PQR y posventa', sub: 'Peticiones, quejas, reclamos y garantías', render: renderPqr },
     shipping:   { title: 'Envíos y zonas', sub: 'Tarifas por zona geográfica y transportadoras', render: renderShipping },
-    legal:      { title: 'Módulo legal', sub: 'Documentos legales versionados y registro de aceptaciones', render: renderLegal },
     settings:   { title: 'Configuración', sub: 'Datos del vendedor, WhatsApp y parámetros generales', render: renderSettings },
     users:      { title: 'Usuarios', sub: 'Administradores, roles y permisos', render: renderUsers },
     audit:      { title: 'Auditoría y errores', sub: 'Historial inmutable de acciones y registro de fallos', render: renderAudit }
@@ -673,31 +672,7 @@
     }
   }
 
-  // ---- 9) LEGAL (Fase 3) ----
-  async function renderLegal(el) {
-    try {
-      const [{ documents }, { consents }] = await Promise.all([api('legal.list'), api('legal.consents')]);
-      el.innerHTML = `
-        <section class="card">
-          <div class="card__header"><h3>Documentos legales publicados</h3></div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Documento</th><th>Versión</th><th>Vigente</th><th>Revisión jurídica</th><th>Publicado</th></tr></thead>
-            <tbody>${documents.map(d => `<tr><td><strong>${esc(d.title)}</strong><br><small class="muted">${esc(d.slug)}</small></td><td>${esc(d.version)}</td><td>${d.is_current?'<span class="badge badge--ok">Sí</span>':'No'}</td><td>${d.requires_legal_review?'<span class="badge badge--warn">Pendiente</span>':'<span class="badge badge--ok">Revisado</span>'}</td><td>${formatDate(d.published_at)}</td></tr>`).join('')}</tbody>
-          </table></div>
-        </section>
-        <section class="card">
-          <div class="card__header"><h3>Evidencias recientes de aceptación</h3></div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Fecha</th><th>Pedido</th><th>Correo</th><th>Finalidad</th><th>Versión</th></tr></thead>
-            <tbody>${consents.map(c => `<tr><td>${formatDate(c.created_at)}</td><td>${esc(c.order_number || '—')}</td><td>${esc(c.customer_email)}</td><td>${esc(c.purpose)}</td><td>${esc(c.document_slug)} v${esc(c.document_version)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sin registros aún.</td></tr>'}</tbody>
-          </table></div>
-        </section>`;
-    } catch (err) {
-      el.innerHTML = `<div class="card"><p class="muted">Aplica la migración de Fase 3 (Módulo legal) para activar este módulo. (${esc(err.message)})</p></div>`;
-    }
-  }
-
-  // ---- 10) CONFIGURACIÓN ----
+  // ---- 9) CONFIGURACIÓN ----
   async function renderSettings(el) {
     const { settings } = await api('settings.list');
     const byKey = Object.fromEntries(settings.map(s => [s.key, s.value]));

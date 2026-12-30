@@ -35,10 +35,7 @@ const ACTION_PERMISSIONS = {
   'users.reset-password': 'users.manage',
   'audit.list': 'audit.read',
   'errors.list': 'audit.read',
-  // Fases 3, 4, 5 y 7 (las tablas se agregan en sus migraciones respectivas)
-  'legal.list': 'legal.manage',
-  'legal.save': 'legal.manage',
-  'legal.consents': 'legal.manage',
+  // Fases 4, 5 y 7 (las tablas se agregan en sus migraciones respectivas)
   'shipping.zones.list': 'shipping.manage',
   'shipping.zones.save': 'shipping.manage',
   'shipping.carriers.list': 'shipping.manage',
@@ -381,32 +378,6 @@ export default async function handler(request, context) {
       case 'errors.list': {
         const r = await restAsUser(token, 'error_log?select=*&order=created_at.desc&limit=100', {}, config);
         return r.ok ? json({ errors: r.data || [] }) : dbError(r);
-      }
-
-      // ---- LEGAL (Fase 3) ----
-      case 'legal.list': {
-        const r = await restAsUser(token, 'legal_documents?select=*&order=slug.asc,published_at.desc', {}, config);
-        return r.ok ? json({ documents: r.data || [] }) : dbError(r);
-      }
-      case 'legal.save': {
-        const r = await restAsUser(token, 'legal_documents', {
-          method: 'POST',
-          body: {
-            slug: cleanText(payload.slug, 60),
-            version: cleanText(payload.version, 30),
-            title: cleanText(payload.title, 140),
-            summary: cleanText(payload.summary, 400),
-            content_md: String(payload.content_md || '').slice(0, 60000),
-            is_current: payload.is_current !== false,
-            requires_legal_review: payload.requires_legal_review !== false
-          },
-          headers: { Prefer: 'return=representation' }
-        }, config);
-        return r.ok ? json({ document: r.data?.[0] }) : dbError(r);
-      }
-      case 'legal.consents': {
-        const r = await restAsUser(token, 'legal_consents?select=*&order=created_at.desc&limit=100', {}, config);
-        return r.ok ? json({ consents: r.data || [] }) : dbError(r);
       }
 
       // ---- ENVÍOS Y LOGÍSTICA (Fase 4) ----
