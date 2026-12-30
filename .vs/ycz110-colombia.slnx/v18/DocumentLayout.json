@@ -3,6 +3,10 @@
   "WorkspaceRootPath": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\",
   "Documents": [
     {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\Angel\\Desktop\\ycz110-colombia\\productos.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:productos.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\Angel\\Desktop\\ycz110-colombia\\styles.css||{A5401142-F49D-43DB-90B1-F57BA349E55C}",
       "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:styles.css||{A5401142-F49D-43DB-90B1-F57BA349E55C}"
     },
@@ -39,19 +43,32 @@
             {
               "$type": "Document",
               "DocumentIndex": 0,
+              "Title": "productos.js",
+              "DocumentMoniker": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\productos.js",
+              "RelativeDocumentMoniker": "productos.js",
+              "ToolTip": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\productos.js*",
+              "RelativeToolTip": "productos.js*",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAsAAAAlAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
+              "WhenOpened": "2026-10-31T01:45:18.112Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
               "Title": "styles.css",
               "DocumentMoniker": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\styles.css",
               "RelativeDocumentMoniker": "styles.css",
               "ToolTip": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\styles.css",
               "RelativeToolTip": "styles.css",
-              "ViewState": "AgIAABcEAAAAAAAAAAAIwBgEAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAABgAAAAAAAAAAAAAwBsAAAAkAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003000|",
               "WhenOpened": "2026-10-31T00:16:15.12Z",
               "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 2,
               "Title": "index.html",
               "DocumentMoniker": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\index.html",
               "RelativeDocumentMoniker": "index.html",
@@ -59,12 +76,11 @@
               "RelativeToolTip": "index.html",
               "ViewState": "AgIAADkAAAAAAAAAAAArwEYAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001512|",
-              "WhenOpened": "2026-10-31T00:14:31.984Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-10-31T00:14:31.984Z"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
+              "DocumentIndex": 3,
               "Title": "carrito.html",
               "DocumentMoniker": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\carrito.html",
               "RelativeDocumentMoniker": "carrito.html",
@@ -72,12 +88,11 @@
               "RelativeToolTip": "carrito.html",
               "ViewState": "AgIAAHQAAAAAAAAAAAAAAHcAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001512|",
-              "WhenOpened": "2026-10-31T00:12:20.425Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-10-31T00:12:20.425Z"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 4,
               "Title": "checkout.js",
               "DocumentMoniker": "C:\\Users\\Angel\\Desktop\\ycz110-colombia\\checkout.js",
               "RelativeDocumentMoniker": "checkout.js",
@@ -85,8 +100,7 @@
               "RelativeToolTip": "checkout.js",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAACYBAAAKAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
-              "WhenOpened": "2026-10-30T23:26:20.619Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-10-30T23:26:20.619Z"
             }
           ]
         }

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#112228">
+  <title>Panel Administrativo | YCZ 110 Colombia</title>
+  <link rel="icon" type="image/png" href="../assets/logo-ycz.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" defer></script>
+  <script src="../supabase-config.js" defer></script>
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <!-- PANTALLA DE INICIO DE SESIÓN / RECUPERACIÓN -->
+  <section id="auth-view" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="../assets/logo-ycz.png" alt="YCZ 110 Colombia" width="44" height="44">
+        <div>
+          <p class="eyebrow">ADMINISTRACIÓN PRIVADA</p>
+          <h1>YCZ 110 <span>Colombia</span></h1>
+        </div>
+      </div>
+
+      <form id="login-form" class="auth-form" novalidate>
+        <div class="field">
+          <label for="login-email">Correo administrativo</label>
+          <input id="login-email" type="email" autocomplete="username" required placeholder="admin@ycz110.com">
+        </div>
+        <div class="field">
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••••">
+        </div>
+        <p id="auth-error" class="form-msg is-error" role="alert" hidden></p>
+        <p id="auth-info" class="form-msg is-success" role="status" hidden></p>
+        <button id="login-submit" class="btn btn--primary btn--full" type="submit">Ingresar al panel</button>
+        <div class="auth-links">
+          <button id="show-recovery" class="link-btn" type="button">¿Olvidaste tu contraseña?</button>
+          <a href="../index.html">← Volver a la tienda</a>
+        </div>
+      </form>
+
+      <form id="recovery-form" class="auth-form" hidden novalidate>
+        <p class="muted">Ingresa tu correo administrativo y te enviaremos un enlace seguro para restablecer tu contraseña.</p>
+        <div class="field">
+          <label for="recovery-email">Correo administrativo</label>
+          <input id="recovery-email" type="email" autocomplete="email" required placeholder="admin@ycz110.com">
+        </div>
+        <button class="btn btn--primary btn--full" type="submit">Enviar enlace de recuperación</button>
+        <div class="auth-links">
+          <button id="back-to-login" class="link-btn" type="button">← Volver al inicio de sesión</button>
+        </div>
+      </form>
+
+      <form id="new-password-form" class="auth-form" hidden novalidate>
+        <p class="muted">Define una nueva contraseña segura (mínimo 10 caracteres).</p>
+        <div class="field">
+          <label for="new-password">Nueva contraseña</label>
+          <input id="new-password" type="password" autocomplete="new-password" minlength="10" required>
+        </div>
+        <div class="field">
+          <label for="new-password-confirm">Confirmar contraseña</label>
+          <input id="new-password-confirm" type="password" autocomplete="new-password" minlength="10" required>
+        </div>
+        <button class="btn btn--primary btn--full" type="submit">Guardar contraseña</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- PANEL PRIVADO -->
+  <div id="app-shell" class="app-shell" hidden>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+    <aside id="sidebar" class="sidebar" aria-label="Menú administrativo">
+      <div class="sidebar__brand">
+        <img src="../assets/logo-ycz.png" alt="YCZ 110 Colombia" width="36" height="36">
+        <div>
+          <strong>YCZ 110 Admin</strong>
+          <small id="admin-role-badge">Administrador</small>
+        </div>
+        <button id="sidebar-close" class="icon-btn mobile-only" type="button" aria-label="Cerrar menú">×</button>
+      </div>
+
+      <nav class="sidebar__nav" id="admin-nav">
+        <button class="nav-item is-active" data-view="dashboard" data-perm="dashboard.view" type="button">Dashboard</button>
+        <button class="nav-item" data-view="orders" data-perm="orders.read" type="button">Pedidos</button>
+        <button class="nav-item" data-view="products" data-perm="products.read" type="button">Productos</button>
+        <button class="nav-item" data-view="inventory" data-perm="inventory.read" type="button">Inventario</button>
+        <button class="nav-item" data-view="customers" data-perm="customers.read" type="button">Clientes</button>
+        <button class="nav-item" data-view="promotions" data-perm="promotions.read" type="button">Promociones</button>
+        <button class="nav-item" data-view="pqr" data-perm="pqr.read" type="button">PQR y posventa</button>
+        <button class="nav-item" data-view="shipping" data-perm="shipping.manage" type="button">Envíos y zonas</button>
+        <button class="nav-item" data-view="legal" data-perm="legal.manage" type="button">Módulo legal</button>
+        <button class="nav-item" data-view="settings" data-perm="settings.read" type="button">Configuración</button>
+        <button class="nav-item" data-view="users" data-perm="users.manage" type="button">Usuarios</button>
+        <button class="nav-item" data-view="audit" data-perm="audit.read" type="button">Auditoría y errores</button>
+      </nav>
+
+      <div class="sidebar__footer">
+        <div class="admin-identity">
+          <strong id="admin-name">—</strong>
+          <small id="admin-email">—</small>
+        </div>
+        <div class="sidebar__actions">
+          <a class="btn btn--ghost btn--sm" href="../index.html" target="_blank" rel="noopener">Ver tienda ↗</a>
+          <button id="logout-btn" class="btn btn--danger btn--sm" type="button">Salir</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar__left">
+          <button id="sidebar-open" class="icon-btn mobile-only" type="button" aria-label="Abrir menú">☰</button>
+          <div>
+            <h2 id="view-title">Dashboard</h2>
+            <small id="view-subtitle" class="muted">Indicadores generales de la tienda</small>
+          </div>
+        </div>
+        <div class="topbar__right">
+          <button id="refresh-view" class="btn btn--ghost btn--sm" type="button">↻ Actualizar</button>
+        </div>
+      </header>
+
+      <main id="view-container" class="view-container" aria-live="polite"></main>
+    </div>
+  </div>
+
+  <!-- MODAL GENÉRICO (formularios / detalles) -->
+  <dialog id="admin-modal" class="modal">
+    <div class="modal__box">
+      <header class="modal__header">
+        <h3 id="modal-title">Detalle</h3>
+        <button id="modal-close" class="icon-btn" type="button" aria-label="Cerrar">×</button>
+      </header>
+      <div id="modal-body" class="modal__body"></div>
+    </div>
+  </dialog>
+
+  <!-- MODAL DE CONFIRMACIÓN PARA ACCIONES CRÍTICAS -->
+  <dialog id="confirm-modal" class="modal modal--sm">
+    <div class="modal__box">
+      <header class="modal__header">
+        <h3 id="confirm-title">Confirmar acción</h3>
+      </header>
+      <div class="modal__body">
+        <p id="confirm-message"></p>
+        <div class="modal__actions">
+          <button id="confirm-cancel" class="btn btn--ghost" type="button">Cancelar</button>
+          <button id="confirm-ok" class="btn btn--danger" type="button">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="admin-toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

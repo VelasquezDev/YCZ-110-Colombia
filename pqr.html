@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atención al cliente, PQR y Posventa | YCZ 110 Colombia</title>
+  <link rel="icon" type="image/png" href="assets/logo-ycz.png">
+  <link rel="stylesheet" href="legal/legal.css">
+</head>
+<body>
+  <header class="legal-header">
+    <div class="legal-header__inner">
+      <a class="legal-brand" href="index.html"><img src="assets/logo-ycz.png" alt="YCZ 110 Colombia" width="32" height="32"> YCZ 110 Colombia</a>
+      <nav class="legal-nav">
+        <a href="index.html">Catálogo</a>
+        <a href="carrito.html">Carrito</a>
+        <a href="legal/garantias.html">Garantías</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="legal-main">
+    <section class="legal-card">
+      <h1>Atención al cliente, PQR y Posventa</h1>
+      <p>Radica consultas, peticiones, quejas, reclamos, solicitudes de garantía, devoluciones o cancelaciones. Recibirás un <strong>número de radicado único</strong> para consultar el estado en cualquier momento.</p>
+
+      <form id="pqr-form" style="margin-top:18px">
+        <div class="field">
+          <label for="pqr-type">Tipo de solicitud *</label>
+          <select id="pqr-type" required>
+            <option value="contacto">Contacto / Consulta general</option>
+            <option value="peticion">Petición</option>
+            <option value="queja">Queja</option>
+            <option value="reclamo">Reclamo</option>
+            <option value="garantia">Garantía de producto (requiere # de pedido)</option>
+            <option value="devolucion">Cambio o devolución (requiere # de pedido)</option>
+            <option value="cancelacion">Cancelación de pedido (requiere # de pedido)</option>
+          </select>
+        </div>
+        <div class="field"><label for="pqr-order">Número de pedido (ej. YCZ-000001)</label><input id="pqr-order" placeholder="Opcional para contacto general; obligatorio para posventa"></div>
+        <div class="field"><label for="pqr-name">Nombre completo *</label><input id="pqr-name" required></div>
+        <div class="field"><label for="pqr-email">Correo electrónico *</label><input id="pqr-email" type="email" required></div>
+        <div class="field"><label for="pqr-phone">Teléfono / WhatsApp</label><input id="pqr-phone" type="tel"></div>
+        <div class="field"><label for="pqr-subject">Asunto *</label><input id="pqr-subject" required minlength="4" placeholder="Resumen breve de tu solicitud"></div>
+        <div class="field"><label for="pqr-desc">Descripción detallada *</label><textarea id="pqr-desc" rows="4" required minlength="10" placeholder="Cuéntanos qué ocurrió, el repuesto involucrado y cómo podemos ayudarte…"></textarea></div>
+        <div class="field"><label for="pqr-evidence">Enlace a fotos o soporte (opcional, URL https://…)</label><input id="pqr-evidence" type="url" placeholder="https://..."></div>
+        <p id="pqr-msg" class="msg" hidden></p>
+        <button class="btn btn--primary" type="submit">Radicar solicitud</button>
+      </form>
+    </section>
+
+    <section class="legal-card" id="consultar">
+      <h2>Consultar estado de mi radicado</h2>
+      <form id="pqr-lookup" style="margin-top:14px">
+        <div class="field"><label for="lk-rad">Número de radicado *</label><input id="lk-rad" required placeholder="PQR-2026-000001"></div>
+        <div class="field"><label for="lk-email">Correo registrado *</label><input id="lk-email" type="email" required></div>
+        <button class="btn" type="submit">Consultar estado</button>
+      </form>
+      <div id="lk-result" style="margin-top:16px"></div>
+    </section>
+  </main>
+
+  <footer class="legal-footer">© YCZ 110 Colombia · <a href="https://www.sic.gov.co" target="_blank" rel="noopener noreferrer">Superintendencia de Industria y Comercio (SIC)</a></footer>
+
+  <script>
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    document.getElementById('pqr-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const msg = document.getElementById('pqr-msg');
+      msg.hidden = false; msg.className = 'msg'; msg.textContent = 'Radicando solicitud…';
+      const evUrl = document.getElementById('pqr-evidence').value.trim();
+      try {
+        const r = await fetch('/.netlify/functions/pqr-api', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: document.getElementById('pqr-type').value,
+            orderNumber: document.getElementById('pqr-order').value.trim(),
+            name: document.getElementById('pqr-name').value.trim(),
+            email: document.getElementById('pqr-email').value.trim(),
+            phone: document.getElementById('pqr-phone').value.trim(),
+            subject: document.getElementById('pqr-subject').value.trim(),
+            description: document.getElementById('pqr-desc').value.trim(),
+            evidenceUrls: evUrl ? [evUrl] : []
+          })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'No se pudo radicar.');
+        msg.className = 'msg ok';
+        msg.textContent = `¡Solicitud radicada! Tu número de radicado es ${d.case.radicado}. Fecha límite estimada de respuesta: ${d.case.due_date}.`;
+        document.getElementById('lk-rad').value = d.case.radicado;
+        document.getElementById('lk-email').value = document.getElementById('pqr-email').value.trim();
+        e.target.reset();
+      } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+    });
+
+    document.getElementById('pqr-lookup').addEventListener('submit', async e => {
+      e.preventDefault();
+      const box = document.getElementById('lk-result');
+      box.innerHTML = '<p>Consultando…</p>';
+      try {
+        const rad = document.getElementById('lk-rad').value.trim();
+        const email = document.getElementById('lk-email').value.trim();
+        const r = await fetch(`/.netlify/functions/pqr-api?radicado=${encodeURIComponent(rad)}&email=${encodeURIComponent(email)}`);
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'No encontrado.');
+        const c = d.case;
+        box.innerHTML = `<div class="seller-box">
+          <strong>Radicado ${esc(c.radicado)} · Estado: ${esc(c.status)}</strong>
+          <span><strong>Tipo:</strong> ${esc(c.type)} · <strong>Pedido:</strong> ${esc(c.order_number || 'N/A')} · <strong>Fecha límite:</strong> ${esc(c.due_date)}</span>
+          <span><strong>Asunto:</strong> ${esc(c.subject)}</span>
+          ${c.resolution ? `<span><strong>Resolución:</strong> ${esc(c.resolution)}</span>` : ''}
+          <hr style="border:0;border-top:1px solid var(--line);margin:8px 0">
+          ${(c.messages || []).map(m => `<div><small>${new Date(m.created_at).toLocaleString('es-CO')} · ${esc(m.author_name || m.author_role)}</small><br>${esc(m.message)}</div>`).join('')}
+        </div>`;
+      } catch (err) { box.innerHTML = `<p class="msg err">${esc(err.message)}</p>`; }
+    });
+  </script>
+</body>
+</html>

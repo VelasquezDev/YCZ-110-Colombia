@@ -1,0 +1,11 @@
+{
+  "name": "ycz110-colombia",
+  "private": true,
+  "type": "module",
+  "description": "YCZ 110 Colombia — tienda + panel administrativo (HTML/CSS/JS, Supabase, Netlify)",
+  "scripts": {
+    "test": "node --test",
+    "test:sql": "scripts/test-sql.sh"
+  },
+  "engines": { "node": ">=20" }
+}

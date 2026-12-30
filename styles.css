@@ -134,10 +134,10 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .product-card__price-row { min-height: 43px; display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); }
 .product-card__price { color: var(--text); font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
 .product-card__old-price { color: #71848a; text-decoration: line-through; font-size: 10px; white-space: nowrap; }
-.product-card__actions { display: grid; grid-template-columns: 1fr 43px; gap: 7px; margin-top: 10px; }
-.product-card__details { min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 9px 8px; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--silver); background: #1a3239; font-size: 10px; font-weight: 700; }
+.product-card__actions { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: stretch; gap: 7px; margin-top: 10px; }
+.product-card__details { min-width: 0; height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--silver); background: #1a3239; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .product-card__details:hover { border-color: #71888f; color: white; }
-.product-card__add { display: grid; place-items: center; width: 43px; min-height: 38px; padding: 0; border: 0; border-radius: 9px; background: var(--accent); color: white; font-size: 21px; line-height: 1; font-weight: 500; }
+.product-card__add { display: grid; place-items: center; width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-radius: 9px; background: var(--accent); color: white; font-size: 20px; line-height: 1; font-weight: 500; }
 .product-card__add:hover { background: var(--accent-hover); }
 .product-card__add:disabled { opacity: .5; cursor: not-allowed; }
 .fitment-note { display: flex; gap: 7px; margin: 23px 0 0; color: var(--muted-2); font-size: 10px; line-height: 1.7; }
@@ -1046,3 +1046,375 @@ body:not(.checkout-page) .site-header .header-link {
         font-size: 12px;
     }
 }
+
+/* Cupón promocional en el resumen del checkout */
+.coupon-box {
+  margin: 1.15rem 0;
+  padding: 1rem;
+  border: 1px solid rgba(17, 34, 40, 0.14);
+  border-radius: 14px;
+  background: rgba(17, 34, 40, 0.035);
+}
+.coupon-box__heading h3 {
+  margin: 0;
+  color: var(--color-text, #112228);
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+.coupon-box__heading p {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted, #68767a);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.coupon-box__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.55rem;
+  margin-top: 0.8rem;
+}
+.coupon-box__controls input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(17, 34, 40, 0.2);
+  border-radius: 9px;
+  background: #fff;
+  color: #112228;
+  font: inherit;
+  text-transform: uppercase;
+}
+.coupon-box__controls input:focus {
+  outline: 2px solid rgba(200, 59, 67, 0.26);
+  border-color: #c83b43;
+}
+.coupon-box__button {
+  min-height: 44px;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}
+.coupon-box__remove {
+  margin-top: 0.55rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #c83b43;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.coupon-box__message {
+  min-height: 1.1rem;
+  margin: 0.55rem 0 0;
+  color: #68767a;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.coupon-box__message.is-success { color: #19734a; }
+.coupon-box__message.is-error { color: #b52e36; }
+#promotion-discount-row strong,
+#shipping-discount-row strong { color: #19734a; }
+@media (max-width: 420px) {
+  .coupon-box { padding: 0.85rem; }
+  .coupon-box__controls { grid-template-columns: 1fr; }
+  .coupon-box__button { width: 100%; }
+}
+
+
+/* =========================================
+   CUPONES PROMOCIONALES - YCZ 110 COLOMBIA
+   ========================================= */
+
+.checkout-summary .coupon-box {
+  display: block;
+  width: 100%;
+  margin: 1.25rem 0;
+  padding: 1.15rem;
+  box-sizing: border-box;
+
+  background: linear-gradient(145deg, #f8fafa 0%, #ffffff 100%);
+  border: 1px solid #dfe7e8;
+  border-radius: 14px;
+
+  box-shadow: 0 3px 12px rgba(17, 34, 40, 0.045);
+}
+
+/* Encabezado */
+
+.checkout-summary .coupon-box__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.95rem;
+}
+
+/* Icono decorativo */
+
+.checkout-summary .coupon-box__heading::before {
+  content: "%";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+
+  background: #112228;
+  color: #ffffff;
+
+  border-radius: 11px;
+
+  font-family: "Poppins", sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+/* Título: se fuerza su visibilidad */
+
+.checkout-summary .coupon-box__heading h3#coupon-title {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+
+  margin: 0;
+  padding: 0;
+
+  color: #112228 !important;
+
+  font-family: "Poppins", sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+/* Texto secundario */
+
+.checkout-summary .coupon-box__heading p {
+  display: block;
+  margin: 0.25rem 0 0;
+
+  color: #68777b;
+  font-family: "Inter", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+/* Campo y botón */
+
+.checkout-summary .coupon-box__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.55rem;
+  align-items: stretch;
+
+  width: 100%;
+  margin: 0;
+}
+
+.checkout-summary .coupon-box__controls input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  box-sizing: border-box;
+
+  padding: 0 0.9rem;
+
+  border: 1px solid #d5dfe1;
+  border-radius: 9px;
+  background: #ffffff;
+
+  color: #112228;
+  font-family: "Inter", sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.checkout-summary .coupon-box__controls input::placeholder {
+  color: #9aa6a9;
+  font-size: 0.82rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.checkout-summary .coupon-box__controls input:hover {
+  border-color: #aebdc0;
+}
+
+.checkout-summary .coupon-box__controls input:focus {
+  border-color: #c83b43;
+  box-shadow: 0 0 0 3px rgba(200, 59, 67, 0.12);
+}
+
+/* Botón aplicar */
+
+.checkout-summary .coupon-box__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 88px;
+  min-height: 46px;
+  padding: 0 1rem;
+
+  border: 1px solid #112228;
+  border-radius: 9px;
+
+  background: #112228;
+  color: #ffffff;
+
+  font-family: "Inter", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 700;
+
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition: background 0.2s ease, border-color 0.2s ease,
+              transform 0.2s ease;
+}
+
+.checkout-summary .coupon-box__button:hover {
+  background: #c83b43;
+  border-color: #c83b43;
+  transform: translateY(-1px);
+}
+
+.checkout-summary .coupon-box__button:active {
+  transform: translateY(0);
+}
+
+.checkout-summary .coupon-box__button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Quitar cupón */
+
+.checkout-summary .coupon-box__remove {
+  display: inline-block;
+  margin: 0.65rem 0 0;
+  padding: 0;
+
+  border: none;
+  background: transparent;
+
+  color: #c83b43;
+  font-family: "Inter", sans-serif;
+  font-size: 0.79rem;
+  font-weight: 650;
+
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.checkout-summary .coupon-box__remove:hover {
+  color: #982b32;
+}
+
+/* Mensajes de validación */
+
+.checkout-summary .coupon-box__message {
+  display: block;
+  min-height: 0;
+  margin: 0.6rem 0 0;
+
+  color: #68777b;
+  font-family: "Inter", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.checkout-summary .coupon-box__message:empty {
+  display: none;
+}
+
+.checkout-summary .coupon-box__message.is-success {
+  color: #19734a;
+}
+
+.checkout-summary .coupon-box__message.is-error {
+  color: #b52e36;
+}
+
+/* Descuentos dentro del resumen */
+
+.checkout-summary #promotion-discount-row strong,
+.checkout-summary #shipping-discount-row strong {
+  color: #19734a;
+  font-weight: 700;
+}
+
+/* =========================================
+   RESPONSIVE
+   ========================================= */
+
+@media (max-width: 480px) {
+  .checkout-summary .coupon-box {
+    padding: 1rem;
+    margin: 1rem 0;
+  }
+
+  .checkout-summary .coupon-box__controls {
+    grid-template-columns: minmax(0, 1fr) 84px;
+    gap: 0.45rem;
+  }
+
+  .checkout-summary .coupon-box__controls input {
+    padding: 0 0.7rem;
+    font-size: 0.82rem;
+  }
+
+  .checkout-summary .coupon-box__button {
+    min-width: 0;
+    padding: 0 0.55rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .checkout-summary .coupon-box__controls {
+    grid-template-columns: 1fr;
+  }
+
+  .checkout-summary .coupon-box__button {
+    width: 100%;
+  }
+}
+
+/* Fase 3: consentimientos legales, barra legal y banner de cookies */
+.legal-consents { display: grid; gap: 8px; margin: 14px 0 12px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+.legal-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; color: var(--silver); cursor: pointer; line-height: 1.45; }
+.legal-check input { margin-top: 3px; flex-shrink: 0; accent-color: var(--accent); width: 16px; height: 16px; }
+.legal-check a { color: var(--text); text-decoration: underline; }
+.legal-check a:hover { color: var(--accent); }
+.footer-legal-bar { padding: 14px 0 10px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; text-align: center; }
+.footer-legal-bar a:hover { color: var(--text); text-decoration: underline; }
+.cookie-banner { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 950; max-width: 680px; margin: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--silver); }
+.cookie-banner a { color: var(--text); text-decoration: underline; }
+.cookie-banner__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Fase 7: filtros avanzados, favoritos, relacionados y recompra */
+.catalog-filters-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.product-card__fav { background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--muted); border-radius: 9px; width: 38px; height: 38px; padding: 0; font-size: 16px; line-height: 1; display: grid; place-items: center; flex-shrink: 0; }
+.product-card__fav:hover { border-color: #71888f; color: var(--text); }
+.product-card__fav.is-fav { color: var(--accent); border-color: rgba(239,78,82,.55); background: rgba(239,78,82,.14); }
+.dialog-extra-box { margin-top: 14px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--line); font-size: 13px; display: grid; gap: 8px; }
+.related-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.related-pill { background: var(--surface-2); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 10px; font-size: 12px; }
+.related-pill:hover { border-color: var(--accent); }
+.reorder-form { display: grid; gap: 8px; }
+.reorder-form input, .reorder-form select, .reorder-form textarea { background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--text); border-radius: 10px; padding: 9px 11px; font: inherit; }

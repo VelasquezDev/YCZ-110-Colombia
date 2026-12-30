@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const CART_KEY = 'ycz110_cart_v1';
+  const FAV_KEY = 'ycz110_favorites_v1';
+  const normalize = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
   const formatCOP = value => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(value);
@@ -23,6 +25,10 @@
   const toast = $('#toast');
   let activeCategory = 'Todos';
   let activeQuery = '';
+  let activeAvailability = 'all';
+  let maxPrice = 0;
+  let onlyFavorites = false;
+  let favorites = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]'));
   let toastTimer = null;
   let activeProduct = null;
 
@@ -65,6 +71,24 @@
     toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
   }
   function findProduct(id) { return products.find(product => product.id === id); }
+  function saveFavorites() {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify([...favorites])); } catch { /* noop */ }
+    const badge = $('#favorites-count');
+    if (badge) badge.textContent = String(favorites.size);
+  }
+  function toggleFavorite(id) {
+    if (favorites.has(id)) { favorites.delete(id); showToast('Eliminado de favoritos.'); }
+    else { favorites.add(id); showToast('Guardado en favoritos.'); }
+    saveFavorites();
+    renderProducts();
+  }
+  function trackEvent(eventType, productId = null, query = '') {
+    try {
+      const ck = JSON.parse(localStorage.getItem('ycz110_cookies_v1') || '{}');
+      if (!ck.analytics) return;
+      fetch('/.netlify/functions/store-api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'event', eventType, productId, query }), keepalive: true }).catch(() => {});
+    } catch { /* noop */ }
+  }
 
   function addToCart(id, quantity = 1) {
     const product = findProduct(id);
@@ -81,7 +105,7 @@
     const next = Math.min(max, current + requested);
     if (line) line.cantidad = next;
     else cart.push({ id, cantidad: Math.min(max, requested) });
-    if (saveCart(cart)) showToast(`${product.nombre} agregado al carrito.`);
+    if (saveCart(cart)) { showToast(`${product.nombre} agregado al carrito.`); trackEvent('add_to_cart', id); }
   }
 
   function productCard(product) {
@@ -98,15 +122,21 @@
       <h3 class="product-card__title">${escapeHTML(product.nombre)}</h3><p class="product-card__reference">Ref. ${escapeHTML(product.referencia)}</p>
       <div class="product-card__price-row"><strong class="product-card__price">${formatCOP(product.precio)}</strong>${hasDiscount ? `<span class="product-card__old-price">${formatCOP(product.precioAnterior)}</span>` : ''}</div>
       ${onDemand ? '<p class="product-card__note">Sujeto a confirmación de disponibilidad.</p>' : ''}
-      <div class="product-card__actions"><button class="product-card__details" type="button" data-action="details" data-id="${escapeHTML(product.id)}">Ver detalles</button><button class="product-card__add" type="button" data-action="add" data-id="${escapeHTML(product.id)}" aria-label="${actionLabel} ${escapeHTML(product.nombre)}" ${soldOut ? 'disabled' : ''}>${onDemand ? '＋' : soldOut ? '×' : '+'}</button></div></div></article>`;
+      <div class="product-card__actions"><button class="product-card__fav ${favorites.has(product.id) ? 'is-fav' : ''}" type="button" data-action="fav" data-id="${escapeHTML(product.id)}" aria-label="Guardar ${escapeHTML(product.nombre)} en favoritos" aria-pressed="${favorites.has(product.id)}">${favorites.has(product.id) ? '♥' : '♡'}</button><button class="product-card__details" type="button" data-action="details" data-id="${escapeHTML(product.id)}">Ver detalles</button><button class="product-card__add" type="button" data-action="add" data-id="${escapeHTML(product.id)}" aria-label="${actionLabel} ${escapeHTML(product.nombre)}" ${soldOut ? 'disabled' : ''}>${onDemand ? '＋' : soldOut ? '×' : '+'}</button></div></div></article>`;
   }
 
   function getVisibleProducts() {
+    const q = normalize(activeQuery.trim());
     let result = products.filter(product => {
       const matchesCategory = activeCategory === 'Todos' || product.categoria === activeCategory;
-      const normalizedQuery = activeQuery.trim().toLocaleLowerCase('es-CO');
-      const matchesSearch = !normalizedQuery || product.nombre.toLocaleLowerCase('es-CO').includes(normalizedQuery);
-      return matchesCategory && matchesSearch;
+      const haystack = normalize(`${product.nombre} ${product.referencia} ${product.categoria} ${product.descripcion} ${product.etiqueta}`);
+      const matchesSearch = !q || haystack.includes(q);
+      const matchesAvail = activeAvailability === 'all'
+        || (activeAvailability === 'bajo-pedido' && product.tipoVenta === 'bajo-pedido')
+        || (activeAvailability === 'in-stock' && product.tipoVenta === 'stock' && Number(product.stock) > 0);
+      const matchesPrice = !maxPrice || product.precio <= maxPrice;
+      const matchesFav = !onlyFavorites || favorites.has(product.id);
+      return matchesCategory && matchesSearch && matchesAvail && matchesPrice && matchesFav;
     });
     switch (sortSelect?.value) {
       case 'price-asc': result = result.slice().sort((a, b) => a.precio - b.precio); break;
@@ -137,7 +167,30 @@
     const product = findProduct(id);
     if (!product || !dialog || !dialogContent) return;
     activeProduct = product;
-    dialogContent.innerHTML = `<div class="dialog-product"><div class="dialog-product__image"><img src="${escapeHTML(product.imagen)}" alt="Ilustración de ${escapeHTML(product.nombre)}" width="640" height="420"></div><div class="dialog-product__copy"><p class="dialog-product__category">${escapeHTML(product.categoria)} · ${escapeHTML(product.etiqueta || 'Repuesto')}</p><h2 id="dialog-title">${escapeHTML(product.nombre)}</h2><p class="dialog-product__ref">Referencia: ${escapeHTML(product.referencia)}</p><p class="dialog-product__price">${formatCOP(product.precio)}</p><p class="dialog-product__desc">${escapeHTML(product.descripcion)}</p><ul class="dialog-specs">${product.especificaciones.map(spec => `<li>${escapeHTML(spec)}</li>`).join('')}</ul><p class="field-hint">${product.tipoVenta === 'bajo-pedido' ? 'Producto bajo pedido: disponibilidad sujeta a confirmación antes del pago.' : 'Antes de comprar, confirma el año y la referencia de tu moto.'}</p><div class="dialog-product__purchase"><div class="quantity-stepper"><button type="button" data-qty="minus" aria-label="Disminuir cantidad">−</button><input type="number" id="dialog-quantity" min="1" max="${product.tipoVenta === 'bajo-pedido' ? 99 : product.stock}" value="1" inputmode="numeric" aria-label="Cantidad"/><button type="button" data-qty="plus" aria-label="Aumentar cantidad">+</button></div><button class="button button--primary" type="button" data-action="dialog-add" data-id="${escapeHTML(product.id)}" ${product.tipoVenta !== 'bajo-pedido' && product.stock <= 0 ? 'disabled' : ''}>${product.tipoVenta === 'bajo-pedido' ? 'Solicitar bajo pedido' : 'Agregar al carrito'} <span aria-hidden="true">→</span></button></div></div></div>`;
+    trackEvent('product_view', product.id);
+    const soldOut = product.tipoVenta !== 'bajo-pedido' && Number(product.stock) <= 0;
+    const related = products.filter(p => p.id !== product.id && p.categoria === product.categoria).slice(0, 3);
+    dialogContent.innerHTML = `<div class="dialog-product"><div class="dialog-product__image"><img src="${escapeHTML(product.imagen)}" alt="Ilustración de ${escapeHTML(product.nombre)}" width="640" height="420"></div><div class="dialog-product__copy"><p class="dialog-product__category">${escapeHTML(product.categoria)} · ${escapeHTML(product.etiqueta || 'Repuesto')}</p><h2 id="dialog-title">${escapeHTML(product.nombre)}</h2><p class="dialog-product__ref">Referencia: ${escapeHTML(product.referencia)} · Compatibilidad: Yamaha YCZ 110 (confirma año y versión)</p><p class="dialog-product__price">${formatCOP(product.precio)}</p><p class="dialog-product__desc">${escapeHTML(product.descripcion)}</p><ul class="dialog-specs">${product.especificaciones.map(spec => `<li>${escapeHTML(spec)}</li>`).join('')}</ul><p class="field-hint">${product.tipoVenta === 'bajo-pedido' ? 'Producto bajo pedido: disponibilidad sujeta a confirmación antes del pago.' : 'Antes de comprar, confirma el año y la referencia de tu moto.'}</p>
+    ${soldOut ? `<form id="restock-form" class="dialog-extra-box"><label for="restock-email"><strong>Agotado — Avísame cuando vuelva a haber stock</strong></label><div class="reorder-form"><input id="restock-email" type="email" required placeholder="tu@correo.com"><button class="button button--secondary" type="submit">Avisarme</button></div><small id="restock-msg"></small></form>` : `<div class="dialog-product__purchase"><div class="quantity-stepper"><button type="button" data-qty="minus" aria-label="Disminuir cantidad">−</button><input type="number" id="dialog-quantity" min="1" max="${product.tipoVenta === 'bajo-pedido' ? 99 : product.stock}" value="1" inputmode="numeric" aria-label="Cantidad"/><button type="button" data-qty="plus" aria-label="Aumentar cantidad">+</button></div><button class="button button--primary" type="button" data-action="dialog-add" data-id="${escapeHTML(product.id)}">${product.tipoVenta === 'bajo-pedido' ? 'Solicitar bajo pedido' : 'Agregar al carrito'} <span aria-hidden="true">→</span></button></div>`}
+    ${related.length ? `<div class="dialog-extra-box"><strong>Repuestos relacionados</strong><div class="related-list">${related.map(r => `<button type="button" class="related-pill" data-action="related" data-id="${escapeHTML(r.id)}">${escapeHTML(r.nombre)} · ${formatCOP(r.precio)}</button>`).join('')}</div></div>` : ''}
+    <details class="dialog-extra-box"><summary><strong>Dejar una opinión verificada</strong></summary><form id="review-form" class="reorder-form" style="margin-top:8px"><input name="orderNumber" required placeholder="# Pedido (YCZ-...)"><input name="email" type="email" required placeholder="Correo de la compra"><input name="name" required placeholder="Tu nombre"><select name="rating"><option value="5">★★★★★ (5)</option><option value="4">★★★★☆ (4)</option><option value="3">★★★☆☆ (3)</option><option value="2">★★☆☆☆ (2)</option><option value="1">★☆☆☆☆ (1)</option></select><textarea name="comment" rows="2" required minlength="8" placeholder="¿Cómo te fue con este repuesto?"></textarea><button class="button button--secondary" type="submit">Publicar opinión</button><small id="review-msg"></small></form></details>
+    </div></div>`;
+    $('#restock-form', dialogContent)?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const msg = $('#restock-msg', dialogContent);
+      const r = await fetch('/.netlify/functions/store-api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restock-alert', productId: product.id, email: $('#restock-email', dialogContent).value.trim() }) });
+      const d = await r.json().catch(() => ({}));
+      msg.textContent = d.message || d.error || 'Listo.';
+    });
+    $('#review-form', dialogContent)?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const fd = new FormData(ev.target);
+      const msg = $('#review-msg', dialogContent);
+      const r = await fetch('/.netlify/functions/store-api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'review', productId: product.id, ...Object.fromEntries(fd.entries()) }) });
+      const d = await r.json().catch(() => ({}));
+      msg.textContent = d.message || d.error || 'Listo.';
+      if (r.ok) ev.target.reset();
+    });
     if (!dialog.open) dialog.showModal();
   }
 
@@ -156,6 +209,32 @@
   searchMobile?.addEventListener('input', () => syncSearch(searchMobile, searchDesktop));
   $('#search-form')?.addEventListener('submit', event => event.preventDefault());
   sortSelect?.addEventListener('change', renderProducts);
+  $('#availability-filter')?.addEventListener('change', e => { activeAvailability = e.target.value; renderProducts(); });
+  $('#price-filter')?.addEventListener('change', e => { maxPrice = Number(e.target.value) || 0; renderProducts(); });
+  $('#favorites-filter')?.addEventListener('click', e => {
+    onlyFavorites = !onlyFavorites;
+    e.currentTarget.classList.toggle('is-active', onlyFavorites);
+    e.currentTarget.setAttribute('aria-pressed', String(onlyFavorites));
+    renderProducts();
+  });
+  const reorderDialog = $('#reorder-dialog');
+  $('#open-reorder')?.addEventListener('click', () => reorderDialog?.showModal());
+  $('#reorder-close')?.addEventListener('click', () => reorderDialog?.close());
+  $('#reorder-form')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const resBox = $('#reorder-result');
+    resBox.textContent = 'Buscando tu pedido…';
+    try {
+      const r = await fetch('/.netlify/functions/store-api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reorder-lookup', orderNumber: $('#reorder-order').value.trim(), email: $('#reorder-email').value.trim() }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Pedido no encontrado.');
+      resBox.innerHTML = `<p>Pedido <strong>${escapeHTML(d.order.order_number)}</strong> (${escapeHTML(d.order.status)})</p><ul>${(d.order.items || []).map(i => `<li>${escapeHTML(i.name)} × ${i.quantity}</li>`).join('')}</ul><button type="button" class="button button--primary" id="reorder-add-all">Agregar todo al carrito</button>`;
+      $('#reorder-add-all', resBox)?.addEventListener('click', () => {
+        (d.order.items || []).forEach(i => { if (i.id) addToCart(i.id, i.quantity); });
+        reorderDialog.close();
+      });
+    } catch (err) { resBox.textContent = err.message; }
+  });
   $('#clear-search')?.addEventListener('click', () => {
     activeQuery = '';
     searchDesktop.value = '';
@@ -174,6 +253,7 @@
     if (!button) return;
     if (button.dataset.action === 'add') addToCart(button.dataset.id, 1);
     if (button.dataset.action === 'details') openDetails(button.dataset.id);
+    if (button.dataset.action === 'fav') toggleFavorite(button.dataset.id);
   });
   dialogContent?.addEventListener('click', event => {
     const quantityButton = event.target.closest('[data-qty]');
@@ -186,6 +266,8 @@
       input.value = String(Math.min(max, Math.max(1, current + delta)));
       return;
     }
+    const relButton = event.target.closest('[data-action="related"]');
+    if (relButton) { openDetails(relButton.dataset.id); return; }
     const addButton = event.target.closest('[data-action="dialog-add"]');
     if (addButton) {
       const quantity = Number($('#dialog-quantity', dialogContent)?.value) || 1;
@@ -232,9 +314,11 @@
         catalogWarning = ' · No se pudo conectar al inventario: mostrando catálogo de respaldo';
       }
     }
+    saveFavorites();
     refreshCategoryFilters();
     renderProducts();
     updateCartCount();
+    trackEvent('page_view');
   }
 
   initializeCatalog();

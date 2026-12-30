@@ -28,9 +28,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"AutoPartsStore","name":"YCZ 110 Colombia","url":"https://ycz110colombia.netlify.app/","description":"Tienda especializada en repuestos y consumibles para motocicleta Yamaha YCZ 110 en Colombia.","areaServed":"CO","currenciesAccepted":"COP"}</script>
   <!-- Supabase: clave pública de solo lectura para el catálogo (configurar en supabase-config.js). -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" defer></script>
   <script src="supabase-config.js" defer></script>
+  <script src="site.js" defer></script>
   <script src="productos.js" defer></script>
   <script src="supabase-client.js" defer></script>
   <script src="app.js" defer></script>
@@ -80,7 +82,16 @@
           <button class="category-chip" type="button" data-category="Eléctricos" aria-pressed="false">Eléctricos <span class="category-chip__count" data-category-count="Eléctricos">2</span></button>
           <button class="category-chip" type="button" data-category="Mandos" aria-pressed="false">Mandos <span class="category-chip__count" data-category-count="Mandos">2</span></button>
         </div></div>
-        <div class="catalog-toolbar"><p id="catalog-status" aria-live="polite">Mostrando todos los repuestos</p><label class="sort-control" for="sort-select">Ordenar por <select id="sort-select"><option value="featured">Destacados</option><option value="price-asc">Menor precio</option><option value="price-desc">Mayor precio</option><option value="name-asc">Nombre A–Z</option></select></label></div>
+        <div class="catalog-toolbar">
+          <p id="catalog-status" aria-live="polite">Mostrando todos los repuestos</p>
+          <div class="catalog-filters-bar">
+            <label class="sort-control" for="availability-filter">Disponibilidad <select id="availability-filter"><option value="all">Todas</option><option value="in-stock">En stock</option><option value="bajo-pedido">Bajo pedido</option></select></label>
+            <label class="sort-control" for="price-filter">Precio <select id="price-filter"><option value="0">Cualquier precio</option><option value="50000">Hasta $50.000</option><option value="100000">Hasta $100.000</option><option value="150000">Hasta $150.000</option></select></label>
+            <button type="button" class="category-chip" id="favorites-filter" aria-pressed="false">♡ Favoritos <span class="category-chip__count" id="favorites-count">0</span></button>
+            <button type="button" class="category-chip" id="open-reorder">↻ Recompra rápida</button>
+            <label class="sort-control" for="sort-select">Ordenar <select id="sort-select"><option value="featured">Destacados</option><option value="price-asc">Menor precio</option><option value="price-desc">Mayor precio</option><option value="name-asc">Nombre A–Z</option></select></label>
+          </div>
+        </div>
         <div id="product-grid" class="product-grid" aria-live="polite" aria-busy="false"></div>
         <div id="no-products" class="empty-search" hidden><div class="empty-search__icon"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path><path d="M8 11h5"></path></svg></div><h3>No encontramos ese repuesto</h3><p>Prueba con otro nombre o cambia la categoría para ver más opciones.</p><button type="button" class="button button--secondary" id="clear-search">Limpiar búsqueda</button></div>
         <p class="fitment-note"><span aria-hidden="true">ⓘ</span> Verifica muy bien el repuesto antes de comprar.</p>
@@ -90,9 +101,10 @@
     <section class="trust-section"><div class="container trust-grid"><article class="trust-item"><span class="trust-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"></path></svg></span><div><h3>Compra sencilla</h3><p>Agrega productos y revisa tu resumen en el carrito.</p></div></article><article class="trust-item"><span class="trust-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span><div><h3>Opciones de entrega</h3><p>Selecciona el método que se ajuste a tu ubicación.</p></div></article><article class="trust-item"><span class="trust-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"></path><path d="m8.5 12 2.2 2.2 4.8-5"></path></svg></span><div><h3>Datos bajo tu control</h3><p>Revisa los datos de envío antes de generar tu orden.</p></div></article></div></section>
   </main>
 
-  <footer class="site-footer"><div class="container footer-main"><a class="brand brand--footer" href="index.html"><img src="assets/logo-ycz.png" alt="YCZ 110 Colombia"></a><p>Repuestos para tu ruta, soporte para tu día a día.</p><a class="footer-cart-link" href="carrito.html">Ir al carrito <span aria-hidden="true">→</span></a></div><div class="container footer-bottom"><span>© <span id="current-year"></span> YCZ 110 Colombia.</span><span>Velasquez Dev</span></div></footer>
+  <footer class="site-footer"><div class="container footer-main"><a class="brand brand--footer" href="index.html"><img src="assets/logo-ycz.png" alt="YCZ 110 Colombia"></a><p>Repuestos para tu ruta, soporte para tu día a día.</p><a class="footer-cart-link" href="carrito.html">Ir al carrito <span aria-hidden="true">→</span></a></div><div class="container footer-legal-bar"><a href="legal/terminos.html">Términos y condiciones</a> · <a href="legal/privacidad.html">Privacidad</a> · <a href="legal/cookies.html">Cookies</a> · <a href="legal/cambios-devoluciones.html">Cambios y devoluciones</a> · <a href="legal/garantias.html">Garantías</a> · <a href="legal/promociones.html">Promociones</a> · <a href="pqr.html">PQR y posventa</a> · <a href="https://www.sic.gov.co" target="_blank" rel="noopener noreferrer">SIC Colombia</a></div><div class="container footer-bottom"><span>© <span id="current-year"></span> YCZ 110 Colombia.</span><span>Velasquez Dev</span></div></footer>
 
   <dialog class="product-dialog" id="product-dialog" aria-labelledby="dialog-title"><div class="dialog-content"><button class="dialog-close" type="button" id="dialog-close" aria-label="Cerrar detalles">×</button><div id="dialog-product-content"></div></div></dialog>
+  <dialog class="product-dialog" id="reorder-dialog" aria-labelledby="reorder-title"><div class="dialog-content"><button class="dialog-close" type="button" id="reorder-close" aria-label="Cerrar">×</button><h2 id="reorder-title">Historial y recompra rápida</h2><p class="section-subtitle">Ingresa tu número de pedido y correo para cargar de nuevo los repuestos en tu carrito.</p><form id="reorder-form" class="reorder-form"><input id="reorder-order" type="text" required placeholder="Ej. YCZ-000001"><input id="reorder-email" type="email" required placeholder="tu@correo.com"><button class="button button--primary" type="submit">Buscar pedido</button></form><div id="reorder-result" style="margin-top:12px"></div></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <a href="https://wa.me/57XXXXXXXXXX" 

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /.netlify/
+
+Sitemap: https://ycz110colombia.netlify.app/sitemap.xml

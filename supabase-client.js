@@ -6,7 +6,8 @@
   const url = String(config.url || '').trim();
   const publishableKey = String(config.publishableKey || '').trim();
   const hasSupabaseLibrary = Boolean(window.supabase?.createClient);
-  const isConfigured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)
+  // En producción: https://<proyecto>.supabase.co. En pruebas locales se admite el gateway http://localhost:<puerto>/_sb.
+  const isConfigured = /^(https:\/\/[a-z0-9-]+\.supabase\.co|http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/_sb)$/i.test(url)
     && publishableKey.startsWith('sb_publishable_')
     && !publishableKey.includes('REEMPLAZAR')
     && hasSupabaseLibrary;
@@ -46,7 +47,7 @@
     return (data || []).map(mapProduct);
   }
 
-  async function createOrder(payload) {
+  async function postCheckoutRequest(payload, fallbackMessage) {
     if (!isConfigured) throw new Error('Configura primero la URL y la Publishable key de Supabase en supabase-config.js.');
     const response = await fetch('/.netlify/functions/create-order', {
       method: 'POST',
@@ -56,17 +57,44 @@
     let result = {};
     try { result = await response.json(); } catch { /* respuesta no JSON */ }
     if (!response.ok) {
-      const error = new Error(result.error || 'No se pudo registrar la orden.');
-      error.code = result.code || 'ORDER_CREATE_FAILED';
+      const error = new Error(result.error || fallbackMessage);
+      error.code = result.code || 'CHECKOUT_REQUEST_FAILED';
       error.status = response.status;
+      error.products = Array.isArray(result.products) ? result.products : [];
       throw error;
     }
+    return result;
+  }
+
+  async function validatePromotion(payload) {
+    const result = await postCheckoutRequest({ ...payload, action: 'validate-promotion' }, 'No se pudo validar el cupón.');
+    return result.promotion;
+  }
+
+  async function createOrder(payload) {
+    const result = await postCheckoutRequest({ ...payload, action: 'create-order' }, 'No se pudo registrar la orden.');
     return result.order;
+  }
+
+  // Correo de confirmación enviado desde el servidor (si EmailJS del servidor está configurado).
+  async function notifyOrder(orderNumber, email) {
+    try {
+      const response = await fetch('/.netlify/functions/notify-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderNumber, email })
+      });
+      return await response.json();
+    } catch (error) {
+      return { sent: false, reason: 'network_error' };
+    }
   }
 
   window.YCZ_DB = {
     isConfigured,
     loadProducts,
-    createOrder
+    validatePromotion,
+    createOrder,
+    notifyOrder
   };
 })();

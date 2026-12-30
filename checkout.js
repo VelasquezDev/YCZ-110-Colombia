@@ -40,13 +40,31 @@
   const orderItems = $('#order-items');
   const departmentSelect = $('#department');
   const citySelect = $('#city');
+  const citySearchInput = $('#city-search');
+  const manualCityToggle = $('#manual-city-toggle');
+  const manualCityInput = $('#manual-city');
+  const deliveryEstimate = $('#delivery-estimate');
+  let divipolaZones = {
+    recoger: { name: 'Recoger en tienda', fee: 0, min_days: 0, max_days: 1, delivery_method: 'recoger' },
+    metropolitana: { name: 'Área metropolitana', fee: 15000, min_days: 1, max_days: 2, delivery_method: 'metropolitana' },
+    principales: { name: 'Ciudades principales', fee: 20000, min_days: 2, max_days: 4, delivery_method: 'nacional' },
+    nacional: { name: 'Destinos nacionales', fee: 25000, min_days: 3, max_days: 6, delivery_method: 'nacional' },
+    especial: { name: 'Destinos especiales', fee: 38000, min_days: 5, max_days: 10, delivery_method: 'nacional' }
+  };
+  let municipalityMeta = new Map(); // "Depto|Mpio" -> { code, zone }
   const confirmButton = $('#confirm-order');
   const emailStatus = $('#email-status');
   const checkoutError = $('#checkout-error');
   const whatsappFallbackLink = $('#whatsapp-fallback-link');
   const whatsappFallbackNote = $('#whatsapp-fallback-note');
+  const couponInput = $('#coupon-code');
+  const applyCouponButton = $('#apply-coupon');
+  const removeCouponButton = $('#remove-coupon');
+  const couponMessage = $('#coupon-message');
   let currentCart = [];
   let orderIsBeingCreated = false;
+  let couponIsBeingValidated = false;
+  let appliedPromotion = null;
   let activeOrder = null;
   let activeWhatsAppURL = '';
 
@@ -96,27 +114,174 @@
     const departments = Object.keys(departmentCities).sort((a, b) => a.localeCompare(b, 'es'));
     departmentSelect.innerHTML = '<option value="">Selecciona tu departamento</option>' + departments.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join('');
   }
-  function populateCities(department) {
-    const cities = departmentCities[department] || [];
-    citySelect.innerHTML = cities.length
-      ? '<option value="">Selecciona tu ciudad o municipio</option>' + cities.map(city => `<option value="${escapeHTML(city)}">${escapeHTML(city)}</option>`).join('')
+  const normalizeText = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function populateCities(department, filterQuery = '') {
+    const allCities = departmentCities[department] || [];
+    const q = normalizeText(filterQuery.trim());
+    const cities = q ? allCities.filter(city => normalizeText(city).includes(q)) : allCities;
+    citySelect.innerHTML = allCities.length
+      ? (cities.length
+        ? '<option value="">Selecciona tu ciudad o municipio</option>' + cities.map(city => `<option value="${escapeHTML(city)}">${escapeHTML(city)}</option>`).join('')
+        : '<option value="">Sin coincidencias — activa ingreso manual</option>')
       : '<option value="">Primero selecciona el departamento</option>';
-    citySelect.disabled = cities.length === 0;
+    citySelect.disabled = allCities.length === 0 || Boolean(manualCityToggle?.checked);
+    if (citySearchInput) {
+      citySearchInput.disabled = allCities.length === 0 || Boolean(manualCityToggle?.checked);
+      if (!filterQuery) citySearchInput.value = '';
+    }
     citySelect.value = '';
     clearError(citySelect);
+    updateDeliveryEstimate();
+  }
+  function getSelectedCityValue() {
+    if (manualCityToggle?.checked) return manualCityInput?.value.trim() || '';
+    return citySelect.value;
+  }
+  function updateDeliveryEstimate() {
+    if (!deliveryEstimate) return;
+    const dept = departmentSelect.value;
+    const city = getSelectedCityValue();
+    if (!dept || !city) { deliveryEstimate.textContent = ''; return; }
+    const meta = municipalityMeta.get(`${dept}|${city}`);
+    const zoneKey = meta?.zone || 'nacional';
+    const zone = divipolaZones[zoneKey] || divipolaZones.nacional;
+    deliveryEstimate.textContent = `Zona: ${zone.name} · Entrega estimada: ${zone.min_days} a ${zone.max_days} días hábiles.`;
+    const radio = $(`input[name="deliveryMethod"][value="${zone.delivery_method}"]`, form);
+    const current = $('input[name="deliveryMethod"]:checked', form);
+    if (radio && current?.value !== 'recoger' && current?.value !== radio.value) {
+      radio.checked = true;
+      renderSummary();
+    }
+  }
+  async function loadDivipolaCatalog() {
+    try {
+      const response = await fetch('data/colombia-divipola.json');
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data.zones) divipolaZones = { ...divipolaZones, ...data.zones };
+      const deptByCode = Object.fromEntries((data.departments || []).map(d => [d.code, d.name]));
+      const nextMap = {};
+      municipalityMeta = new Map();
+      (data.departments || []).forEach(d => { nextMap[d.name] = []; });
+      (data.municipalities || []).forEach(([code, dcode, name, zone]) => {
+        const dname = deptByCode[dcode];
+        if (!dname) return;
+        nextMap[dname].push(name);
+        municipalityMeta.set(`${dname}|${name}`, { code, zone });
+      });
+      Object.keys(departmentCities).forEach(k => delete departmentCities[k]);
+      Object.assign(departmentCities, nextMap);
+    } catch (error) {
+      console.warn('Usando catálogo reducido de departamentos.', error);
+    }
   }
   function renderCartCount() {
     const count = currentCart.reduce((sum, line) => sum + line.cantidad, 0);
     $$('[data-cart-count]').forEach(node => { node.textContent = count > 99 ? '99+' : String(count); });
+  }
+  function showCouponMessage(message, type = '') {
+    if (!couponMessage) return;
+    couponMessage.textContent = message;
+    couponMessage.classList.remove('is-success', 'is-error');
+    if (type === 'success') couponMessage.classList.add('is-success');
+    if (type === 'error') couponMessage.classList.add('is-error');
+  }
+  function clearAppliedPromotion(message = '') {
+    if (!appliedPromotion) return;
+    appliedPromotion = null;
+    if (removeCouponButton) removeCouponButton.hidden = true;
+    if (message) showCouponMessage(message);
+  }
+  function getPromotionDiscounts() {
+    if (!appliedPromotion) return { discount: 0, shippingDiscount: 0 };
+    return {
+      discount: Math.max(0, Number(appliedPromotion.discount_amount) || 0),
+      shippingDiscount: Math.max(0, Number(appliedPromotion.shipping_discount) || 0)
+    };
+  }
+  async function applyCoupon() {
+    if (couponIsBeingValidated || orderIsBeingCreated || !couponInput) return;
+    const code = couponInput.value.trim().toUpperCase();
+    if (!code) {
+      showCouponMessage('Escribe un código de cupón.', 'error');
+      couponInput.focus();
+      return;
+    }
+    if (!currentCart.length) {
+      showCouponMessage('Agrega productos al carrito antes de aplicar un cupón.', 'error');
+      return;
+    }
+    if (!window.YCZ_DB?.isConfigured || typeof window.YCZ_DB.validatePromotion !== 'function') {
+      showCouponMessage('No está disponible la validación de cupones. Verifica la función de Netlify y vuelve a publicar el sitio.', 'error');
+      return;
+    }
+
+    couponIsBeingValidated = true;
+    const cartSnapshot = JSON.stringify(currentCart.map(line => ({ id: line.id, quantity: line.cantidad })));
+    const deliverySnapshot = $('input[name="deliveryMethod"]:checked', form).value;
+    applyCouponButton.disabled = true;
+    couponInput.disabled = true;
+    if (confirmButton) confirmButton.disabled = true;
+    applyCouponButton.textContent = 'Validando…';
+    if (removeCouponButton) removeCouponButton.hidden = true;
+    showCouponMessage('Comprobando vigencia y productos aplicables…');
+
+    try {
+      const promotion = await window.YCZ_DB.validatePromotion({
+        items: JSON.parse(cartSnapshot),
+        deliveryMethod: deliverySnapshot,
+        couponCode: code
+      });
+      const currentSnapshot = JSON.stringify(currentCart.map(line => ({ id: line.id, quantity: line.cantidad })));
+      const currentDelivery = $('input[name="deliveryMethod"]:checked', form)?.value;
+      if (currentSnapshot !== cartSnapshot || currentDelivery !== deliverySnapshot) {
+        throw new Error('El carrito o el método de entrega cambió durante la validación. Vuelve a aplicar el cupón.');
+      }
+      if (!promotion || !promotion.code) throw new Error('El servidor no devolvió los datos del cupón.');
+      appliedPromotion = promotion;
+      couponInput.value = promotion.code;
+      if (removeCouponButton) removeCouponButton.hidden = false;
+      const message = promotion.type === 'free_shipping'
+        ? (Number(promotion.shipping_discount) > 0
+          ? `Cupón ${promotion.code} aplicado. Ahorras ${formatCOP(Number(promotion.shipping_discount))} en el envío.`
+          : `Cupón ${promotion.code} aplicado. Recoger en tienda ya tiene envío gratis.`)
+        : `Cupón ${promotion.code} aplicado. Ahorras ${formatCOP(Number(promotion.discount_amount) || 0)}.`;
+      showCouponMessage(message, 'success');
+      renderSummary();
+    } catch (error) {
+      appliedPromotion = null;
+      if (removeCouponButton) removeCouponButton.hidden = true;
+      showCouponMessage(error?.message || 'No fue posible validar el cupón.', 'error');
+      renderSummary();
+    } finally {
+      couponIsBeingValidated = false;
+      applyCouponButton.disabled = false;
+      couponInput.disabled = false;
+      if (confirmButton && !orderIsBeingCreated) confirmButton.disabled = false;
+      applyCouponButton.textContent = 'Aplicar';
+    }
   }
   function renderSummary() {
     const lines = getCartLines();
     orderItems.innerHTML = lines.map(line => `<article class="order-item"><div class="order-item__image"><img src="${escapeHTML(line.product.imagen)}" alt="Ilustración de ${escapeHTML(line.product.nombre)}" width="640" height="420"></div><div class="order-item__details"><span class="order-item__name">${escapeHTML(line.product.nombre)}</span><span class="order-item__unit">${formatCOP(line.product.precio)} por unidad</span><span class="order-item__commercial ${line.product.tipoVenta === 'bajo-pedido' ? 'order-item__commercial--order' : ''}">${line.product.tipoVenta === 'bajo-pedido' ? 'Bajo pedido · sujeto a disponibilidad' : `Disponible · ${line.product.stock} en inventario`}</span><div class="order-item__bottom"><div class="item-controls"><div class="item-quantity" aria-label="Cantidad de ${escapeHTML(line.product.nombre)}"><button type="button" data-cart-action="minus" data-id="${escapeHTML(line.id)}" aria-label="Restar una unidad">−</button><span>${line.cantidad}</span><button type="button" data-cart-action="plus" data-id="${escapeHTML(line.id)}" aria-label="Añadir una unidad" ${line.product.tipoVenta !== 'bajo-pedido' && line.cantidad >= line.product.stock ? 'disabled' : ''}>+</button></div><button class="item-remove" type="button" data-cart-action="remove" data-id="${escapeHTML(line.id)}" aria-label="Eliminar ${escapeHTML(line.product.nombre)}">×</button></div><strong class="order-item__subtotal">${formatCOP(line.subtotal)}</strong></div></div></article>`).join('');
     const count = lines.reduce((sum, line) => sum + line.cantidad, 0);
     $('#summary-item-count').textContent = `${count} ${count === 1 ? 'ítem' : 'ítems'}`;
-    $('#subtotal-value').textContent = formatCOP(getSubtotal());
-    $('#shipping-value').textContent = formatCOP(getShipping());
-    $('#total-value').textContent = formatCOP(getSubtotal() + getShipping());
+    const subtotal = getSubtotal();
+    const shipping = getShipping();
+    const { discount, shippingDiscount } = getPromotionDiscounts();
+    $('#subtotal-value').textContent = formatCOP(subtotal);
+    $('#shipping-value').textContent = formatCOP(shipping);
+    const promotionRow = $('#promotion-discount-row');
+    const shippingDiscountRow = $('#shipping-discount-row');
+    if (promotionRow) promotionRow.hidden = discount <= 0;
+    if (shippingDiscountRow) shippingDiscountRow.hidden = shippingDiscount <= 0;
+    const promotionLabel = $('#promotion-discount-label');
+    if (promotionLabel) promotionLabel.textContent = appliedPromotion ? `Cupón ${appliedPromotion.code}` : 'Descuento';
+    const promotionValue = $('#promotion-discount-value');
+    if (promotionValue) promotionValue.textContent = `− ${formatCOP(discount)}`;
+    const shippingDiscountValue = $('#shipping-discount-value');
+    if (shippingDiscountValue) shippingDiscountValue.textContent = `− ${formatCOP(shippingDiscount)}`;
+    $('#total-value').textContent = formatCOP(Math.max(0, subtotal - discount + shipping - shippingDiscount));
   }
   function renderState() {
     renderCartCount();
@@ -155,7 +320,12 @@
     } else if (field.id === 'department') {
       if (!value || !departmentCities[value]) setError(field, 'Selecciona un departamento de la lista.');
     } else if (field.id === 'city') {
-      if (!value || !(departmentCities[departmentSelect.value] || []).includes(value)) setError(field, 'Selecciona una ciudad válida para el departamento.');
+      if (manualCityToggle?.checked) {
+        const manualVal = manualCityInput?.value.trim() || '';
+        if (manualVal.length < 2) setError(field, 'Escribe el nombre de tu municipio o localidad.');
+      } else if (!value || !(departmentCities[departmentSelect.value] || []).includes(value)) {
+        setError(field, 'Selecciona una ciudad válida para el departamento.');
+      }
     } else if (field.id === 'address') {
       if (!value) setError(field, 'La dirección es obligatoria.');
       else if (value.length < 5) setError(field, 'Escribe una dirección más completa.');
@@ -178,7 +348,17 @@
       const firstOption = $('input[name="deliveryMethod"]', form);
       firstOption?.focus();
     }
-    const invalidField = fields.find(field => field.getAttribute('aria-invalid') === 'true');
+    const acceptTerms = $('#accept-terms');
+    const acceptData = $('#accept-data');
+    if (acceptTerms) {
+      clearError(acceptTerms);
+      if (!acceptTerms.checked) { setError(acceptTerms, 'Debes aceptar los Términos y Condiciones para comprar.'); isValid = false; }
+    }
+    if (acceptData) {
+      clearError(acceptData);
+      if (!acceptData.checked) { setError(acceptData, 'Debes autorizar el Tratamiento de Datos Personales.'); isValid = false; }
+    }
+    const invalidField = [...fields, acceptTerms, acceptData].filter(Boolean).find(field => field.getAttribute('aria-invalid') === 'true');
     if (invalidField) {
       invalidField.focus({ preventScroll: true });
       invalidField.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -190,7 +370,9 @@
       nombre: $('#first-name').value.trim(),
       apellidos: $('#last-name').value.trim(),
       departamento: departmentSelect.value,
-      ciudad: citySelect.value,
+      ciudad: getSelectedCityValue(),
+      codigoMunicipio: municipalityMeta.get(`${departmentSelect.value}|${getSelectedCityValue()}`)?.code || '',
+      localidadManual: manualCityToggle?.checked ? 'si' : '',
       direccion: $('#address').value.trim(),
       detallesDireccion: $('#address-details').value.trim(),
       telefono: $('#phone').value.trim(),
@@ -203,9 +385,38 @@
       customer: collectCustomer(),
       items: currentCart.map(line => ({ id: line.id, quantity: line.cantidad })),
       deliveryMethod: $('input[name="deliveryMethod"]:checked').value,
-      orderNotes: $('#order-notes').value.trim()
+      orderNotes: $('#order-notes').value.trim(),
+      couponCode: appliedPromotion?.code || null,
+      consents: {
+        terms: Boolean($('#accept-terms')?.checked),
+        data: Boolean($('#accept-data')?.checked),
+        marketing: Boolean($('#accept-marketing')?.checked)
+      }
     };
   }
+
+  // Clave de idempotencia: si la red falla después de crear la orden y el cliente reintenta,
+  // el servidor devuelve la MISMA orden en lugar de duplicarla y descontar el stock otra vez.
+  const ATTEMPT_KEY = 'ycz110_checkout_attempt_v1';
+  function randomUUID() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  function getIdempotencyKey(payload) {
+    const fingerprint = JSON.stringify({ c: payload.customer, i: payload.items, d: payload.deliveryMethod, n: payload.orderNotes, k: payload.couponCode });
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) || 'null');
+      if (saved && saved.fingerprint === fingerprint && saved.key) return saved.key;
+      const key = randomUUID();
+      sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify({ fingerprint, key }));
+      return key;
+    } catch { return randomUUID(); }
+  }
+  function clearIdempotencyKey() { try { sessionStorage.removeItem(ATTEMPT_KEY); } catch { /* noop */ } }
 
   function buildOrderFromDatabase(savedOrder, customer, deliveryMethod) {
     const delivery = deliveryOptions[deliveryMethod];
@@ -231,18 +442,27 @@
       productos,
       subtotal: Number(savedOrder.subtotal),
       costoEnvio: Number(savedOrder.shipping_cost),
+      descuento: Number(savedOrder.discount_amount || 0),
+      descuentoEnvio: Number(savedOrder.shipping_discount || 0),
+      promocion: savedOrder.promotion || null,
       total: Number(savedOrder.total)
     };
   }
+  // El número puede venir de Supabase (store_settings > store.profile.whatsapp) mediante site.js.
+  function getWhatsAppNumber() { return String(window.YCZ_SITE?.whatsapp || WHATSAPP_COMMERCE_NUMBER); }
   function isWhatsAppConfigured() {
-    return /^\d{10,15}$/.test(WHATSAPP_COMMERCE_NUMBER) && !/^573000000000$/.test(WHATSAPP_COMMERCE_NUMBER);
+    const number = getWhatsAppNumber();
+    return /^\d{10,15}$/.test(number) && !/^573000000000$/.test(number);
   }
   function buildWhatsAppURL(order) {
     const items = order.productos.map(item => `${item.nombre} x${item.cantidad} (${formatCOP(item.subtotal)})`).join('; ');
     const hasOnDemand = order.requiereConfirmacionDisponibilidad;
     const intro = hasOnDemand ? `Hola, mi orden es ${order.numeroOrden}. Tengo productos bajo pedido y necesito confirmar disponibilidad y total antes de pagar.` : `Hola, mi orden es ${order.numeroOrden}. Voy a pagar ${formatCOP(order.total)} por transferencia.`;
-    const mensaje = `${intro} Datos: ${order.cliente.nombre} ${order.cliente.apellidos}, ${order.cliente.ciudad}, ${order.entrega.nombre}. Pedido: ${items}. Total calculado: ${formatCOP(order.total)}.`;
-    return `https://wa.me/${WHATSAPP_COMMERCE_NUMBER}?text=${encodeURIComponent(mensaje)}`;
+    const couponDetails = order.promocion ? ` Cupón: ${order.promocion.code}.` : '';
+    const discountDetails = order.descuento > 0 ? ` Descuento de productos: ${formatCOP(order.descuento)}.` : '';
+    const shippingDetails = order.descuentoEnvio > 0 ? ` Descuento de envío: ${formatCOP(order.descuentoEnvio)}.` : '';
+    const mensaje = `${intro} Datos: ${order.cliente.nombre} ${order.cliente.apellidos}, ${order.cliente.ciudad}, ${order.entrega.nombre}. Pedido: ${items}.${couponDetails}${discountDetails}${shippingDetails} Subtotal: ${formatCOP(order.subtotal)}. Envío: ${formatCOP(order.costoEnvio)}. Total calculado: ${formatCOP(order.total)}.`;
+    return `https://wa.me/${getWhatsAppNumber()}?text=${encodeURIComponent(mensaje)}`;
   }
   function buildEmailParams(order) {
     return {
@@ -258,10 +478,14 @@
       delivery_method: order.entrega.nombre,
       shipping_cost: formatCOP(order.costoEnvio),
       subtotal: formatCOP(order.subtotal),
+      promotion_code: order.promocion?.code || 'Sin cupón',
+      promotion_name: order.promocion?.name || '',
+      discount_amount: formatCOP(order.descuento),
+      shipping_discount: formatCOP(order.descuentoEnvio),
       total: formatCOP(order.total),
       payment_method: order.metodoPago,
       order_items: order.productos.map(item => `${item.nombre} — ${item.cantidad} × ${formatCOP(item.precioUnitario)} = ${formatCOP(item.subtotal)}${item.tipoVenta === 'bajo-pedido' ? ' [BAJO PEDIDO: confirmar disponibilidad]' : ''}`).join('\n'),
-      availability_notice: order.requiereConfirmacionDisponibilidad ? 'Este pedido contiene productos bajo pedido. Confirmar disponibilidad y valor final con el cliente antes de solicitar el pago.' : 'Todos los productos figuran disponibles en el inventario de demostración.',
+      availability_notice: order.requiereConfirmacionDisponibilidad ? 'Este pedido contiene productos bajo pedido. Confirmar disponibilidad y valor final con el cliente antes de solicitar el pago.' : 'Los productos fueron verificados contra el inventario al registrar la orden.',
       order_notes: order.cliente.notas || 'Sin notas'
     };
   }
@@ -272,11 +496,21 @@
     window.emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
     return window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, buildEmailParams(order));
   }
+  // Envío preferente desde el servidor (valida orden + correo). Si no está configurado, se usa EmailJS del navegador.
+  async function deliverConfirmationEmail(order) {
+    if (window.YCZ_DB?.notifyOrder) {
+      const result = await window.YCZ_DB.notifyOrder(order.numeroOrden, order.cliente.correo);
+      if (result?.sent || result?.reason === 'already_sent') return result;
+    }
+    return sendConfirmationEmail(order);
+  }
   function showOrderConfirmation(order, popupOpened) {
     form.hidden = true;
     emptyState.hidden = true;
     orderConfirmation.hidden = false;
     $('#confirmation-order-number').textContent = order.numeroOrden;
+    const legalLink = $('#confirmation-legal-link');
+    if (legalLink) legalLink.href = `legal/terminos.html?order=${encodeURIComponent(order.numeroOrden)}&email=${encodeURIComponent(order.cliente.correo)}`;
     const statusNode = $('#confirmation-status');
     if (statusNode) statusNode.textContent = order.estado;
     const detailNode = $('#confirmation-detail');
@@ -319,13 +553,20 @@
     productsContainer.appendChild(item);
   });
 
+  const previouslyFocused = document.activeElement;
   modal.classList.add('is-visible');
   modal.setAttribute('aria-hidden', 'false');
+  closeButton.focus();
 
-  closeButton.onclick = () => {
+  const closeModal = () => {
     modal.classList.remove('is-visible');
     modal.setAttribute('aria-hidden', 'true');
+    document.removeEventListener('keydown', onKeydown);
+    if (previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
   };
+  const onKeydown = keyEvent => { if (keyEvent.key === 'Escape') closeModal(); };
+  document.addEventListener('keydown', onKeydown);
+  closeButton.onclick = closeModal;
 }
 
   function clearCartAfterWhatsAppOpen() {
@@ -342,6 +583,27 @@
       whatsappFallbackNote.hidden = true;
       whatsappFallbackLink.textContent = 'Enlace de WhatsApp abierto';
     }, 0);
+  });
+
+  applyCouponButton?.addEventListener('click', applyCoupon);
+  couponInput?.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      applyCoupon();
+    }
+  });
+  couponInput?.addEventListener('input', () => {
+    if (appliedPromotion) {
+      clearAppliedPromotion('El código cambió. Pulsa Aplicar para validar el nuevo cupón.');
+      renderSummary();
+    }
+  });
+  removeCouponButton?.addEventListener('click', () => {
+    appliedPromotion = null;
+    if (couponInput) couponInput.value = '';
+    if (removeCouponButton) removeCouponButton.hidden = true;
+    showCouponMessage('Cupón eliminado.');
+    renderSummary();
   });
 
   orderItems.addEventListener('click', event => {
@@ -361,11 +623,15 @@
       if (line.cantidad <= 1) currentCart = currentCart.filter(item => item.id !== id);
       else line.cantidad -= 1;
     }
+    clearAppliedPromotion('El carrito cambió. Vuelve a aplicar el cupón para recalcular el descuento.');
     saveCart(currentCart);
     renderState();
   });
   form.addEventListener('change', event => {
-    if (event.target.name === 'deliveryMethod') renderSummary();
+    if (event.target.name === 'deliveryMethod') {
+      clearAppliedPromotion('Cambió el método de entrega. Vuelve a aplicar el cupón para recalcular el descuento.');
+      renderSummary();
+    }
   });
   form.addEventListener('input', event => {
     if (event.target.id === 'phone') {
@@ -383,11 +649,25 @@
     populateCities(departmentSelect.value);
     validateField(departmentSelect);
   });
-  citySelect.addEventListener('change', () => validateField(citySelect));
+  citySelect.addEventListener('change', () => { validateField(citySelect); updateDeliveryEstimate(); });
+  citySearchInput?.addEventListener('input', () => populateCities(departmentSelect.value, citySearchInput.value));
+  manualCityToggle?.addEventListener('change', () => {
+    const isManual = manualCityToggle.checked;
+    if (manualCityInput) manualCityInput.hidden = !isManual;
+    citySelect.disabled = isManual || !(departmentCities[departmentSelect.value] || []).length;
+    if (citySearchInput) citySearchInput.disabled = isManual || !(departmentCities[departmentSelect.value] || []).length;
+    clearError(citySelect);
+    updateDeliveryEstimate();
+  });
+  manualCityInput?.addEventListener('input', () => { clearError(citySelect); updateDeliveryEstimate(); });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (orderIsBeingCreated) return;
+    if (couponIsBeingValidated) {
+      showCouponMessage('Espera a que termine la validación del cupón antes de confirmar el pedido.');
+      return;
+    }
     if (!currentCart.length) { renderState(); return; }
     if (!validateForm()) return;
 
@@ -407,6 +687,7 @@
     const customer = collectCustomer();
     const deliveryMethod = $('input[name="deliveryMethod"]:checked').value;
     const payload = buildOrderPayload();
+    payload.idempotencyKey = getIdempotencyKey(payload);
     let whatsappTab = null;
 
     // Abrir una pestaña vacía durante el gesto del usuario evita el bloqueo del navegador.
@@ -422,6 +703,7 @@
     try {
       // La función de Netlify valida el inventario y crea la orden en una sola transacción.
       const savedOrder = await window.YCZ_DB.createOrder(payload);
+      clearIdempotencyKey();
       const order = buildOrderFromDatabase(savedOrder, customer, deliveryMethod);
       activeOrder = order;
       activeWhatsAppURL = isWhatsAppConfigured() ? buildWhatsAppURL(order) : '';
@@ -448,13 +730,14 @@
       if (!isWhatsAppConfigured()) {
         whatsappFallbackLink.hidden = true;
         whatsappFallbackNote.hidden = false;
-        whatsappFallbackNote.textContent = 'WhatsApp aún no está configurado. Reemplaza WHATSAPP_COMMERCE_NUMBER en checkout.js para habilitar el envío. Tu orden ya quedó guardada en la base de datos.';
-      } else if (whatsappOpened) {
-        clearCartAfterWhatsAppOpen();
+        whatsappFallbackNote.textContent = 'La tienda se pondrá en contacto contigo para coordinar el pago. Tu orden ya quedó guardada en la base de datos.';
       }
+      // La orden ya existe en la base de datos: se limpia el carrito siempre. Antes solo se limpiaba si
+      // WhatsApp se abría, y al volver al checkout el cliente podía comprar lo mismo dos veces.
+      clearCartAfterWhatsAppOpen();
 
       // El correo se envía después de guardar la orden: un fallo de EmailJS no pierde la venta.
-      sendConfirmationEmail(order).then(() => {
+      deliverConfirmationEmail(order).then(() => {
         emailStatus.textContent = `Correo de confirmación enviado a ${order.cliente.correo}.`;
         emailStatus.classList.remove('is-error');
         emailStatus.classList.add('is-success');
@@ -469,6 +752,13 @@
         try { whatsappTab.close(); } catch { /* noop */ }
       }
       console.error('No se pudo crear la orden:', error);
+      if (String(error?.code || '').startsWith('PROMOTION_')) {
+        appliedPromotion = null;
+        if (removeCouponButton) removeCouponButton.hidden = true;
+        showCouponMessage(error?.message || 'El cupón dejó de ser válido. Comprueba el código e inténtalo de nuevo.', 'error');
+        renderSummary();
+      }
+      if (error?.code === 'OUT_OF_STOCK') showStockErrorModal(error.products || []);
       if (error?.code === 'OUT_OF_STOCK' && window.YCZ_DB?.isConfigured) {
         try {
           const refreshedProducts = await window.YCZ_DB.loadProducts();
@@ -500,7 +790,9 @@
   window.addEventListener('ycz:cart-updated', renderCartCount);
   $('#current-year').textContent = String(new Date().getFullYear());
   async function initializeCheckout() {
+    await loadDivipolaCatalog();
     populateDepartments();
+    try { await window.YCZ_SITE?.ready; } catch { /* la configuración pública es opcional */ }
     if (window.YCZ_DB?.isConfigured) {
       try {
         const databaseProducts = await window.YCZ_DB.loadProducts();
