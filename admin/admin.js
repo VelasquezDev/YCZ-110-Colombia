@@ -399,17 +399,95 @@
     });
   }
 
+  const STORAGE_BUCKET = 'imagenes-publicas';
+  const ASSET_STOPWORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'para', 'y', 'con']);
+
+  function slugifyAssetName(name, id) {
+    const raw = String(name || id || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const tokens = raw.replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    const filtered = tokens.filter(t => !ASSET_STOPWORDS.has(t) && t !== 'ycz110' && t !== 'ycz');
+    const finalTokens = filtered.length ? filtered : tokens;
+    return (finalTokens.join('-') || 'producto').slice(0, 60);
+  }
+
+  function resolvePreviewSrc(src) {
+    const v = String(src || '').trim();
+    if (!v) return '../assets/logo-ycz.png';
+    if (/^(https?:|data:|\/)/i.test(v)) return v;
+    return `../${v}`;
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen seleccionada.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function optimizeProductImage(file) {
+    const dataUrl = await readFileAsDataUrl(file);
+    const isPng = file.type === 'image/png';
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('El archivo seleccionado no es una imagen válida.'));
+      el.src = dataUrl;
+    });
+    const maxDim = 1200;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    if (scale === 1 && file.size <= 1500000 && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      const ext = isPng ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      return { blob: file, ext, contentType: file.type, previewDataUrl: dataUrl };
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const targetType = isPng ? 'image/png' : 'image/webp';
+    let blob = await new Promise(resolve => canvas.toBlob(resolve, targetType, 0.86));
+    let finalType = targetType;
+    if (!blob || (targetType === 'image/webp' && blob.type !== 'image/webp')) {
+      finalType = 'image/jpeg';
+      blob = await new Promise(resolve => canvas.toBlob(resolve, finalType, 0.86));
+    }
+    if (!blob) throw new Error('No se pudo procesar la imagen.');
+    const ext = finalType === 'image/png' ? 'png' : finalType === 'image/webp' ? 'webp' : 'jpg';
+    return { blob, ext, contentType: finalType, previewDataUrl: dataUrl };
+  }
+
+  async function uploadProductImage(file, name, id) {
+    if (!sb) throw new Error('Supabase no está disponible para subir imágenes.');
+    const { blob, ext, contentType } = await optimizeProductImage(file);
+    if (blob.size > 5 * 1024 * 1024) throw new Error('La imagen supera el límite de 5 MB.');
+    const assetPath = `assets/${slugifyAssetName(name, id)}.${ext}`;
+    const { error } = await sb.storage.from(STORAGE_BUCKET).upload(assetPath, blob, {
+      upsert: true,
+      contentType,
+      cacheControl: '31536000'
+    });
+    if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
+    const { data } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(assetPath);
+    if (!data?.publicUrl) throw new Error('No se pudo obtener la URL pública de la foto.');
+    return { assetPath, publicUrl: `${data.publicUrl}?v=${Date.now()}` };
+  }
+
   function openProductForm(p, onSaved) {
     const isUpdate = Boolean(p);
+    let pendingFile = null;
+    let idTouched = isUpdate;
+    const initialImage = p?.image || 'assets/logo-ycz.png';
     openModal(isUpdate ? `Editar ${p.name}` : 'Nuevo producto', `
       <form id="prod-form" class="auth-form">
         <div class="field-row">
-          <div class="field"><label>ID único *</label><input name="id" required value="${esc(p?.id || '')}" ${isUpdate ? 'readonly' : ''} placeholder="ej. pastillas-freno-ycz"></div>
-          <div class="field"><label>Referencia *</label><input name="reference" required value="${esc(p?.reference || '')}"></div>
+          <div class="field"><label>Nombre *</label><input name="name" required value="${esc(p?.name || '')}" placeholder="Ej. Bujía de Iridium"></div>
+          <div class="field"><label>Categoría *</label><input name="category" required value="${esc(p?.category || '')}" placeholder="Motor, Frenos, Transmisión…"></div>
         </div>
         <div class="field-row">
-          <div class="field"><label>Nombre *</label><input name="name" required value="${esc(p?.name || '')}"></div>
-          <div class="field"><label>Categoría *</label><input name="category" required value="${esc(p?.category || '')}" placeholder="Motor, Frenos, Transmisión…"></div>
+          <div class="field"><label>ID único *</label><input name="id" required value="${esc(p?.id || '')}" ${isUpdate ? 'readonly' : ''} placeholder="Se genera automáticamente"></div>
+          <div class="field"><label>Referencia *</label><input name="reference" required value="${esc(p?.reference || '')}"></div>
         </div>
         <div class="field-row">
           <div class="field"><label>Precio (COP) *</label><input name="price" type="number" min="0" required value="${p?.price ?? 0}"></div>
@@ -420,23 +498,116 @@
           <div class="field"><label>Stock</label><input name="stock" type="number" min="0" value="${p?.stock ?? 0}"></div>
           <div class="field"><label>Etiqueta</label><input name="tag" value="${esc(p?.tag || '')}" placeholder="Más vendido, Original…"></div>
         </div>
-        <div class="field"><label>Ruta de imagen</label><input name="image" value="${esc(p?.image || 'assets/logo-ycz.png')}"></div>
+        <div class="field">
+          <label>Subir foto / Ruta de imagen</label>
+          <div class="image-uploader">
+            <div class="image-uploader__top">
+              <img id="pf-preview" class="image-uploader__preview" src="${esc(resolvePreviewSrc(initialImage))}" alt="Vista previa del producto">
+              <div class="image-uploader__controls">
+                <div class="image-uploader__actions">
+                  <button class="btn btn--ghost btn--sm" type="button" id="pf-upload-btn">📷 Subir foto</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="pf-clear-file" hidden>Quitar selección</button>
+                </div>
+                <input id="pf-file" type="file" accept="image/*" hidden>
+                <small id="pf-file-hint" class="muted">PNG, JPG o WebP. Se nombrará automáticamente en <code>assets/</code>.</small>
+              </div>
+            </div>
+            <input id="pf-image-url" name="image" value="${esc(initialImage)}" placeholder="assets/nombre-producto.png o URL https://...">
+          </div>
+        </div>
         <div class="field"><label>Descripción</label><textarea name="description" rows="3">${esc(p?.description || '')}</textarea></div>
         <div class="field"><label>Especificaciones (una por línea)</label><textarea name="specifications" rows="3">${esc((p?.specifications || []).join('\n'))}</textarea></div>
         <label class="checkbox-row"><input type="checkbox" name="is_active" ${p?.is_active !== false ? 'checked' : ''}> Activo en el catálogo</label>
-        <div class="modal__actions"><button class="btn btn--ghost" type="button" id="pf-cancel">Cancelar</button><button class="btn btn--primary" type="submit">Guardar producto</button></div>
+        <div class="modal__actions"><button class="btn btn--ghost" type="button" id="pf-cancel">Cancelar</button><button class="btn btn--primary" type="submit" id="pf-submit">Guardar producto</button></div>
       </form>`);
+
+    const form = $('#prod-form');
+    const nameInput = form.elements.name;
+    const idInput = form.elements.id;
+    const imageInput = $('#pf-image-url');
+    const previewImg = $('#pf-preview');
+    const fileInput = $('#pf-file');
+    const fileHint = $('#pf-file-hint');
+    const clearBtn = $('#pf-clear-file');
+    const submitBtn = $('#pf-submit');
+
+    previewImg.addEventListener('error', () => { previewImg.src = '../assets/logo-ycz.png'; });
+
+    const refreshAutoFilename = () => {
+      if (!pendingFile) return;
+      const ext = pendingFile.type === 'image/png' ? 'png' : 'webp';
+      const target = `assets/${slugifyAssetName(nameInput.value, idInput.value)}.${ext}`;
+      fileHint.innerHTML = `Foto lista: <strong>${esc(pendingFile.name)}</strong> → se guardará como <code>${esc(target)}</code>`;
+    };
+
+    if (!isUpdate) {
+      idInput.addEventListener('input', () => { idTouched = idInput.value.trim().length > 0; refreshAutoFilename(); });
+      nameInput.addEventListener('input', () => {
+        if (!idTouched) {
+          const slug = slugifyAssetName(nameInput.value, '');
+          idInput.value = slug && slug !== 'producto' ? `${slug}-ycz110` : '';
+        }
+        refreshAutoFilename();
+      });
+    } else {
+      nameInput.addEventListener('input', refreshAutoFilename);
+    }
+
+    $('#pf-upload-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (file.type && !file.type.startsWith('image/')) {
+        showToast('Selecciona un archivo de imagen válido.');
+        fileInput.value = '';
+        return;
+      }
+      pendingFile = file;
+      clearBtn.hidden = false;
+      refreshAutoFilename();
+      try { previewImg.src = await readFileAsDataUrl(file); } catch { /* ignore */ }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      pendingFile = null;
+      fileInput.value = '';
+      clearBtn.hidden = true;
+      fileHint.innerHTML = 'PNG, JPG o WebP. Se nombrará automáticamente en <code>assets/</code>.';
+      previewImg.src = resolvePreviewSrc(imageInput.value);
+    });
+
+    imageInput.addEventListener('input', () => {
+      if (!pendingFile) previewImg.src = resolvePreviewSrc(imageInput.value);
+    });
+
     $('#pf-cancel').onclick = closeModal;
-    $('#prod-form').addEventListener('submit', async e => {
+    form.addEventListener('submit', async e => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const body = Object.fromEntries(fd.entries());
       body.is_active = fd.has('is_active');
       body.isUpdate = isUpdate;
+      submitBtn.disabled = true;
+      const originalLabel = submitBtn.textContent;
       try {
+        let uploadedPath = null;
+        if (pendingFile) {
+          submitBtn.textContent = 'Subiendo foto…';
+          const { assetPath, publicUrl } = await uploadProductImage(pendingFile, body.name, body.id);
+          body.image = publicUrl;
+          uploadedPath = assetPath;
+        }
+        submitBtn.textContent = 'Guardando…';
         await api('products.save', body);
-        closeModal(); showToast('Producto guardado.'); onSaved();
-      } catch (err) { showToast(err.message); }
+        closeModal();
+        showToast(uploadedPath ? `Producto guardado con foto (${uploadedPath}).` : 'Producto guardado.');
+        onSaved();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
+      }
     });
   }
 

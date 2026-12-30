@@ -117,6 +117,31 @@ a { color: var(--accent); text-decoration: none; }
 .checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; }
 .checkbox-row input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
 
+.image-uploader {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+.image-uploader__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.image-uploader__preview {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 4px;
+  flex-shrink: 0;
+}
+.image-uploader__controls { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.image-uploader__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.image-uploader code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 5px; font-size: 12px; word-break: break-all; }
+.image-uploader input[name="image"] { background: var(--surface); }
+
 .btn {
   display: inline-flex;
   align-items: center;

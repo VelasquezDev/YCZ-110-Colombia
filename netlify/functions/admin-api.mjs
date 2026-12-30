@@ -60,7 +60,7 @@ function sanitizeProduct(input) {
   const name = cleanText(input?.name, 140);
   const category = cleanText(input?.category, 60);
   const reference = cleanText(input?.reference, 60);
-  const image = cleanText(input?.image, 260) || 'assets/logo-ycz.png';
+  const image = cleanText(input?.image, 400) || 'assets/logo-ycz.png';
   const sale_type = input?.sale_type === 'bajo-pedido' ? 'bajo-pedido' : 'stock';
   const price = Math.floor(Number(input?.price));
   const previous_price = Math.max(0, Math.floor(Number(input?.previous_price) || 0));
